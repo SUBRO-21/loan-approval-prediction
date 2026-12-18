@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loan Approval Studio · Random Forest model</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Instrument+Serif&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --canvas: #f3f1ec;
+    --card: #ffffff;
+    --ink: #15171c;
+    --ink-2: #2a2d35;
+    --muted: #6b6e76;
+    --faint: #9a9ca3;
+    --line: #e5e1d8;
+    --line-2: #efece5;
+    --lime: #cdf564;
+    --lime-ink: #2f3d05;
+    --good: #1d7a4b;
+    --good-bg: #e3f3ea;
+    --bad: #b8412b;
+    --bad-bg: #fbe8e3;
+    --s1: #257de0;  /* Logistic Regression */
+    --s2: #f47230;  /* Decision Tree */
+    --s3: #00a07f;  /* Random Forest */
+    --r-lg: 20px;
+    --r-md: 14px;
+    --r-sm: 10px;
+    --shadow: 0 1px 2px rgba(21,23,28,.04), 0 8px 24px -12px rgba(21,23,28,.10);
+    --fast: 160ms;
+    --med: 320ms;
+    --ease: cubic-bezier(.2,.7,.2,1);
+    --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --display: "Instrument Serif", Georgia, "Times New Roman", serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--canvas); color: var(--ink);
+    font: 400 15px/1.5 var(--sans); -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, p { margin: 0; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; border-radius: 6px; }
+
+  /* ---------- Shell ---------- */
+  .shell { display: grid; grid-template-columns: 240px minmax(0,1fr); min-height: 100vh; }
+  .side {
+    position: sticky; top: 0; height: 100vh; padding: 24px 16px;
+    display: flex; flex-direction: column; gap: 24px; border-right: 1px solid var(--line);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px; font-weight: 600; letter-spacing: -.01em; }
+  .brand-mark {
+    width: 32px; height: 32px; border-radius: 10px; background: var(--ink);
+    display: grid; place-items: center;
+  }
+  .nav { display: flex; flex-direction: column; gap: 2px; }
+  .nav a {
+    display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: var(--r-sm);
+    color: var(--muted); text-decoration: none; font-weight: 500; font-size: 14px;
+    transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
+  }
+  .nav a:hover { background: var(--line-2); color: var(--ink); }
+  .nav a.active { background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
+  .nav svg { width: 18px; height: 18px; flex: none; }
+  .side-foot {
+    margin-top: auto; padding: 16px; border-radius: var(--r-md); background: var(--ink); color: #e9e9ea; font-size: 13px;
+  }
+  .side-foot b { display: block; color: #fff; font-weight: 600; margin-bottom: 4px; }
+  .side-foot span { color: #a4a6ad; }
+
+  main { padding: 24px 40px 64px; max-width: 1280px; width: 100%; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 32px; }
+  .crumbs { color: var(--muted); font-size: 14px; }
+  .crumbs b { color: var(--ink); font-weight: 500; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 999px;
+    background: var(--card); border: 1px solid var(--line); font-size: 13px; font-weight: 500; white-space: nowrap;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); }
+
+  .hero-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 24px; flex-wrap: wrap; }
+  .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  h1 { font: 400 52px/1.02 var(--display); letter-spacing: -.01em; max-width: 14ch; }
+  h1 em { font-style: italic; color: var(--muted); }
+  .hero-sub { color: var(--muted); max-width: 44ch; }
+
+  section { scroll-margin-top: 24px; }
+  .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 56px 0 16px; flex-wrap: wrap; }
+  h2 { font: 400 32px/1.1 var(--display); letter-spacing: -.005em; }
+  .section-head p { color: var(--muted); font-size: 14px; max-width: 52ch; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow); }
+  .pad { padding: 24px; }
+  .card-title { font-size: 14px; font-weight: 600; }
+  .card-sub { font-size: 13px; color: var(--muted); }
+
+  /* ---------- Checker ---------- */
+  .checker { display: grid; grid-template-columns: minmax(0,1.15fr) minmax(0,1fr); gap: 16px; }
+  .form { display: flex; flex-direction: column; gap: 24px; }
+  .field-label { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+  .field-label small { font-weight: 400; color: var(--faint); }
+  .seg {
+    display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px;
+    padding: 4px; background: var(--line-2); border-radius: 12px;
+  }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg label {
+    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 44px; padding: 8px 8px; border-radius: 9px; cursor: pointer; text-align: center;
+    font-size: 14px; font-weight: 500; color: var(--muted);
+    transition: background var(--fast) var(--ease), color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+  }
+  .seg label small { font-size: 11px; font-weight: 400; color: var(--faint); }
+  .seg label:hover { color: var(--ink); }
+  .seg input:checked + label { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 2px 8px -2px rgba(0,0,0,.08); }
+  .seg input:focus-visible + label { outline: 2px solid var(--ink); outline-offset: 1px; }
+
+  .divider { height: 1px; background: var(--line); }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 16px; }
+  .form-foot { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0 24px;
+    border: 0; border-radius: 12px; background: var(--ink); color: #fff; font-weight: 600; cursor: pointer;
+    transition: transform var(--fast) var(--ease), background var(--fast) var(--ease);
+  }
+  .btn:hover { background: var(--ink-2); }
+  .btn:active { transform: scale(.98); }
+  .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); height: 48px; }
+  .btn-ghost:hover { background: var(--line-2); color: var(--ink); }
+  .hint { font-size: 13px; color: var(--muted); }
+  .hint.warn { color: var(--bad); }
+
+  .result {
+    background: var(--ink); color: #f2f2f3; border-radius: var(--r-lg); padding: 24px;
+    display: flex; flex-direction: column; gap: 20px; min-height: 100%; position: relative; overflow: hidden;
+  }
+  .result .card-sub { color: #9fa1a8; }
+  .result-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px;
+    font-size: 13px; font-weight: 600; white-space: nowrap;
+  }
+  .pill.ok { background: var(--lime); color: var(--lime-ink); }
+  .pill.no { background: #ffb7a6; color: #4a1306; }
+  .pill.idle { background: #2b2e36; color: #b9bbc1; }
+  .gauge-wrap { position: relative; display: grid; place-items: center; padding-top: 4px; }
+  .gauge { width: 100%; max-width: 320px; height: auto; display: block; }
+  .gauge-track { stroke: #2b2e36; }
+  .gauge-fill { stroke: var(--lime); transition: stroke-dashoffset 900ms var(--ease), stroke var(--med) var(--ease); }
+  .gauge-fill.no { stroke: #ff8a6e; }
+  .gauge-read { position: absolute; bottom: 4px; text-align: center; }
+  .gauge-num { font: 400 68px/1 var(--display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .gauge-num sup { font-size: 28px; vertical-align: top; margin-left: 2px; position: relative; top: 8px; }
+  .gauge-cap { font-size: 13px; color: #9fa1a8; }
+  .result-text { font-size: 15px; color: #d9dade; min-height: 3em; }
+  .result-text b { color: #fff; font-weight: 600; }
+  .mini-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .mini { background: #1f2229; border-radius: 12px; padding: 12px; }
+  .mini b { display: block; font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .mini span { font-size: 12px; color: #9fa1a8; }
+
+  .factors { display: flex; flex-direction: column; gap: 8px; }
+  .factor { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; font-size: 13px; }
+  .factor-name { color: #d9dade; }
+  .factor-val { font-variant-numeric: tabular-nums; color: #fff; font-weight: 600; }
+  .factor-delta { font-weight: 500; margin-left: 6px; }
+  .factor-delta.up { color: var(--lime); }
+  .factor-delta.down { color: #ff9f88; }
+  .factor-bar { grid-column: 1 / -1; height: 4px; border-radius: 4px; background: #2b2e36; position: relative; }
+  .factor-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: #8d9099; transition: width var(--med) var(--ease); }
+  .factor-bar .ref { position: absolute; top: -3px; bottom: -3px; width: 2px; background: #f2f2f3; border-radius: 1px; }
+
+  /* ---------- KPI ---------- */
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 16px; margin-top: 16px; }
+  .kpi { padding: 20px; display: flex; flex-direction: column; gap: 8px; }
+  .kpi-label { font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  .kpi-value { font: 400 44px/1 var(--display); letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+  .kpi-foot { font-size: 12px; color: var(--faint); }
+  .kpi.accent { background: var(--lime); border-color: #bde24f; }
+  .kpi.accent .kpi-label, .kpi.accent .kpi-foot { color: var(--lime-ink); }
+
+  /* ---------- Model comparison ---------- */
+  .models { display: grid; grid-template-columns: minmax(0,1.6fr) minmax(0,1fr); gap: 16px; }
+  .chart-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+  .metric-group { display: grid; grid-template-columns: 88px minmax(0,1fr); gap: 4px 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line-2); }
+  .metric-group:first-of-type { border-top: 0; }
+  .metric-name { font-size: 13px; font-weight: 600; grid-row: span 3; }
+  .bar-row { display: grid; grid-template-columns: minmax(0,1fr) 56px; align-items: center; gap: 8px; height: 14px; cursor: default; }
+  .bar-track { position: relative; height: 10px; }
+  .bar {
+    position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px 4px 4px 2px;
+    transform-origin: left; transition: width 700ms var(--ease), opacity var(--fast);
+  }
+  .bar-val { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); text-align: right; }
+  .bar-row.best .bar-val { color: var(--ink); font-weight: 600; }
+  .bars.dim .bar-row:not(:hover) .bar { opacity: .35; }
+  .axis { display: grid; grid-template-columns: 88px minmax(0,1fr); gap: 16px; margin-top: 4px; }
+  .axis-ticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--faint); margin-right: 64px; }
+
+  .tip {
+    position: fixed; z-index: 50; pointer-events: none; background: var(--ink); color: #fff; font-size: 12px;
+    padding: 8px 10px; border-radius: 8px; box-shadow: 0 8px 24px -8px rgba(0,0,0,.35);
+    opacity: 0; transform: translateY(4px); transition: opacity var(--fast), transform var(--fast);
+    max-width: 240px;
+  }
+  .tip.on { opacity: 1; transform: none; }
+  .tip b { font-weight: 600; }
+  .tip span { color: #b9bbc1; }
+
+  .auc { display: flex; flex-direction: column; gap: 16px; }
+  .auc-row { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: center; font-size: 13px; }
+  .auc-row b { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .auc-track { grid-column: 1 / -1; height: 8px; background: var(--line-2); border-radius: 4px; position: relative; }
+  .auc-track i { position: absolute; inset: 0 auto 0 0; border-radius: 2px 4px 4px 2px; }
+  .auc-note { font-size: 12px; color: var(--muted); }
+
+  .tabs { display: inline-flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding: 4px; background: var(--line-2); border-radius: 10px; gap: 2px; }
+  .tabs button {
+    flex: none; border: 0; background: transparent; padding: 6px 12px; border-radius: 7px; font-size: 13px; font-weight: 500;
+    color: var(--muted); cursor: pointer; min-height: 32px; transition: background var(--fast), color var(--fast);
+  }
+  .tabs button[aria-selected="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+
+  .cm { display: grid; grid-template-columns: auto 1fr 1fr; gap: 6px; font-size: 12px; margin-top: 16px; }
+  .cm-h { color: var(--muted); display: flex; align-items: center; justify-content: center; padding: 4px; text-align: center; }
+  .cm-v { writing-mode: vertical-rl; transform: rotate(180deg); }
+  .cm-cell {
+    border-radius: 12px; padding: 14px; min-height: 92px; display: flex; flex-direction: column; justify-content: space-between;
+    transition: background var(--med) var(--ease);
+  }
+  .cm-cell b { font: 400 36px/1 var(--display); font-variant-numeric: tabular-nums; }
+  .cm-cell span { font-size: 12px; }
+  .cm-ok { background: var(--good-bg); color: #0e4a2c; }
+  .cm-err { background: var(--bad-bg); color: #6b2112; }
+
+  .table-wrap { overflow-x: auto; margin-top: 16px; border-radius: 0 0 var(--r-lg) var(--r-lg); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 12px 16px; text-align: right; border-bottom: 1px solid var(--line-2); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { font-size: 12px; font-weight: 600; color: var(--muted); }
+  td.top { font-weight: 600; }
+  td.top::after { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--good); margin-left: 6px; vertical-align: middle; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tr.rf td { background: #f7fbe9; }
+
+  /* ---------- Insights ---------- */
+  .insights { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
+  .rate-list { display: flex; flex-direction: column; gap: 14px; margin-top: 20px; }
+  .rate { display: grid; grid-template-columns: 132px minmax(0,1fr) 48px; align-items: center; gap: 12px; font-size: 13px; }
+  .rate-name small { display: block; color: var(--faint); font-size: 11px; }
+  .rate-track { position: relative; height: 12px; }
+  .rate-track i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ink); border-radius: 2px 4px 4px 2px; transition: width 700ms var(--ease); }
+  .rate-track .avg { position: absolute; top: -4px; bottom: -4px; width: 0; border-left: 1.5px dashed var(--faint); }
+  .rate b { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .rate.low .rate-track i { background: var(--bad); }
+  .avg-key { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .avg-key i { width: 14px; border-top: 1.5px dashed var(--faint); }
+
+  .heat { display: grid; grid-template-columns: 120px repeat(3, minmax(0,1fr)); gap: 6px; margin-top: 20px; font-size: 13px; }
+  .heat-h { color: var(--muted); font-size: 12px; display: flex; align-items: center; }
+  .heat-h.c { justify-content: center; }
+  .heat-cell {
+    border-radius: 12px; padding: 12px; min-height: 76px; display: flex; flex-direction: column; justify-content: space-between;
+    border: 0; text-align: left; cursor: pointer; transition: transform var(--fast) var(--ease), box-shadow var(--fast);
+  }
+  .heat-cell:hover { transform: translateY(-1px); box-shadow: 0 6px 16px -8px rgba(0,0,0,.3); }
+  .heat-cell b { font: 400 28px/1 var(--display); font-variant-numeric: tabular-nums; }
+  .heat-cell span { font-size: 11px; opacity: .8; }
+
+  /* ---------- Pipeline ---------- */
+  .pipeline { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 12px; counter-reset: step; }
+  .step { padding: 20px; position: relative; display: flex; flex-direction: column; gap: 8px; }
+  .step::before {
+    counter-increment: step; content: counter(step, decimal-leading-zero);
+    font-size: 12px; font-weight: 600; color: var(--faint); letter-spacing: .04em;
+  }
+  .step h3 { font-size: 15px; font-weight: 600; }
+  .step p { font-size: 13px; color: var(--muted); }
+  .step.final { background: var(--ink); color: #f2f2f3; border-color: var(--ink); }
+  .step.final p { color: #a4a6ad; }
+  .step.final::before { color: var(--lime); }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 8px; }
+  .tag { font-size: 11px; padding: 3px 8px; border-radius: 6px; background: var(--line-2); color: var(--ink-2); font-weight: 500; }
+  .step.final .tag { background: #2b2e36; color: #d9dade; }
+
+  .why { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 16px; margin-top: 16px; }
+  .why .card { padding: 24px; display: flex; flex-direction: column; gap: 8px; }
+  .why-num { font: 400 40px/1 var(--display); }
+  .why p { font-size: 14px; color: var(--muted); }
+
+  footer { margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+  footer a { color: var(--ink); }
+
+  /* ---------- Entrance ---------- */
+  .reveal { opacity: 0; transform: translateY(8px); transition: opacity 500ms var(--ease), transform 500ms var(--ease); }
+  .reveal.in { opacity: 1; transform: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0ms !important; animation: none !important; scroll-behavior: auto !important; }
+    .reveal { opacity: 1; transform: none; }
+  }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 1100px) {
+    .pipeline { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .pipeline .step.final { grid-column: 1 / -1; }
+    .models { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 960px) {
+    .shell { grid-template-columns: minmax(0,1fr); }
+    .side {
+      position: sticky; top: 0; z-index: 20; height: auto; flex-direction: row; align-items: center; justify-content: space-between;
+      padding: 12px 16px; background: rgba(243,241,236,.92); backdrop-filter: blur(8px); border-right: 0; border-bottom: 1px solid var(--line);
+    }
+    .nav { flex-direction: row; overflow-x: auto; }
+    .nav a span { display: none; }
+    .nav a { padding: 10px; }
+    .side-foot { display: none; }
+    main { padding: 24px 20px 48px; }
+    .checker, .insights, .why { grid-template-columns: minmax(0,1fr); }
+    .kpis { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  }
+  @media (max-width: 560px) {
+    h1 { font-size: 40px; }
+    .grid-2 { grid-template-columns: 1fr; }
+    .pipeline { grid-template-columns: 1fr; }
+    .brand span { display: none; }
+    .rate { grid-template-columns: 96px minmax(0,1fr) 44px; }
+    .heat { grid-template-columns: 84px repeat(3, minmax(0,1fr)); }
+    .heat-cell b { font-size: 22px; }
+    .kpi-value { font-size: 36px; }
+    .crumbs { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 18 L10 11 L14 14 L20 6" stroke="#cdf564" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <span>Loan Approval Studio</span>
+    </div>
+    <nav class="nav" aria-label="Sections">
+      <a href="#check" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span>Check application</span></a>
+      <a href="#models"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 20V10M12 20V4M19 20v-7"/></svg><span>Model comparison</span></a>
+      <a href="#insights"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M12 4v8l5 5"/></svg><span>Data insights</span></a>
+      <a href="#pipeline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="12" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8.5 6.5 15.5 11M8.5 17.5l7-4.5"/></svg><span>Pipeline</span></a>
+    </nav>
+    <div class="side-foot">
+      <b>AI Datathon 2026</b>
+      <span>Random Forest model · RapidMiner AI Studio · 10-fold cross-validation</span>
+    </div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <div class="crumbs">Projects / <b>Loan approval prediction</b></div>
+      <div class="chip"><span class="dot" aria-hidden="true"></span>Random Forest · 80.46% accuracy</div>
+    </div>
+
+    <!-- ============ CHECK ============ -->
+    <section id="check">
+      <div class="hero-head reveal">
+        <div>
+          <div class="eyebrow">Applicant checker</div>
+          <h1>Will this loan be <em>approved?</em></h1>
+        </div>
+        <p class="hero-sub">Pick an applicant profile to see how often similar past applications were approved, out of 614 in the cleaned dataset.</p>
+      </div>
+
+      <div class="checker">
+        <form class="card pad form reveal" id="form" novalidate>
+          <div>
+            <div class="field-label" id="lbl-credit">Credit history <small>strongest signal</small></div>
+            <div class="seg" role="radiogroup" aria-labelledby="lbl-credit">
+              <input type="radio" name="credit" id="c1" value="1"><label for="c1">Meets guidelines<small>525 applicants</small></label>
+              <input type="radio" name="credit" id="c0" value="0"><label for="c0">Doesn't meet<small>89 applicants</small></label>
+            </div>
+          </div>
+          <div>
+            <div class="field-label" id="lbl-area">Property area</div>
+            <div class="seg" role="radiogroup" aria-labelledby="lbl-area">
+              <input type="radio" name="area" id="aS" value="Semiurban"><label for="aS">Semiurban</label>
+              <input type="radio" name="area" id="aU" value="Urban"><label for="aU">Urban</label>
+              <input type="radio" name="area" id="aR" value="Rural"><label for="aR">Rural</label>
+            </div>
+          </div>
+
+          <div class="divider"></div>
+
+          <div>
+            <div class="field-label">Applicant details <small>optional · shown as context</small></div>
+            <div class="grid-2">
+              <div>
+                <div class="field-label" id="lbl-edu" style="font-weight:500;color:var(--muted)">Education</div>
+                <div class="seg" role="radiogroup" aria-labelledby="lbl-edu">
+                  <input type="radio" name="edu" id="e1" value="Graduate"><label for="e1">Graduate</label>
+                  <input type="radio" name="edu" id="e0" value="Not Graduate"><label for="e0">Not graduate</label>
+                </div>
+              </div>
+              <div>
+                <div class="field-label" id="lbl-mar" style="font-weight:500;color:var(--muted)">Married</div>
+                <div class="seg" role="radiogroup" aria-labelledby="lbl-mar">
+                  <input type="radio" name="mar" id="m1" value="Yes"><label for="m1">Yes</label>
+                  <input type="radio" name="mar" id="m0" value="No"><label for="m0">No</label>
+                </div>
+              </div>
+              <div>
+                <div class="field-label" id="lbl-dep" style="font-weight:500;color:var(--muted)">Dependents</div>
+                <div class="seg" role="radiogroup" aria-labelledby="lbl-dep">
+                  <input type="radio" name="dep" id="d0" value="0"><label for="d0">0</label>
+                  <input type="radio" name="dep" id="d1" value="1"><label for="d1">1</label>
+                  <input type="radio" name="dep" id="d2" value="2"><label for="d2">2</label>
+                  <input type="radio" name="dep" id="d3" value="3+"><label for="d3">3+</label>
+                </div>
+              </div>
+              <div>
+                <div class="field-label" id="lbl-inc" style="font-weight:500;color:var(--muted)">Household income / month</div>
+                <div class="seg" role="radiogroup" aria-labelledby="lbl-inc">
+                  <input type="radio" name="inc" id="i0" value="<3k"><label for="i0">&lt;3k</label>
+                  <input type="radio" name="inc" id="i1" value="3-5k"><label for="i1">3–5k</label>
+                  <input type="radio" name="inc" id="i2" value="5-8k"><label for="i2">5–8k</label>
+                  <input type="radio" name="inc" id="i3" value="8k+"><label for="i3">8k+</label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-foot">
+            <button class="btn" type="submit">
+              Check application
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </button>
+            <button class="btn btn-ghost" type="button" id="reset">Clear</button>
+            <span class="hint" id="hint" role="status">Choose a credit history and a property area.</span>
+          </div>
+        </form>
+
+        <div class="result reveal" aria-live="polite">
+          <div class="result-top">
+            <div>
+              <div class="card-title">Result</div>
+              <div class="card-sub" id="res-sub">Waiting for an application</div>
+            </div>
+            <span class="pill idle" id="pill">Not checked</span>
+          </div>
+
+          <div class="gauge-wrap">
+            <svg class="gauge" viewBox="0 0 240 136" aria-hidden="true">
+              <path class="gauge-track" d="M20 124 A100 100 0 0 1 220 124" fill="none" stroke-width="14" stroke-linecap="round"/>
+              <path class="gauge-fill" id="gfill" d="M20 124 A100 100 0 0 1 220 124" fill="none" stroke-width="14" stroke-linecap="round"
+                    pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>
+              <line x1="120" y1="18" x2="120" y2="30" stroke="#5c5f68" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <div class="gauge-read">
+              <div class="gauge-num"><span id="gnum">—</span><sup>%</sup></div>
+              <div class="gauge-cap">approval rate of similar applicants</div>
+            </div>
+          </div>
+
+          <p class="result-text" id="res-text">Choose a profile on the left and press <b>Check application</b>. Anything at 50% or more reads as likely approved.</p>
+
+          <div class="mini-stats">
+            <div class="mini"><b id="ms-n">—</b><span>similar applications</span></div>
+            <div class="mini"><b id="ms-y">—</b><span>were approved</span></div>
+            <div class="mini"><b id="ms-d">—</b><span>vs 68.7% average</span></div>
+          </div>
+
+          <div class="factors" id="factors" hidden>
+            <div class="card-sub">Your other details on their own</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="kpis">
+        <div class="card kpi reveal">
+          <div class="kpi-label">Applications</div>
+          <div class="kpi-value">614</div>
+          <div class="kpi-foot">13 attributes, 149 gaps filled</div>
+        </div>
+        <div class="card kpi reveal">
+          <div class="kpi-label">Approved overall</div>
+          <div class="kpi-value">68.7%</div>
+          <div class="kpi-foot">422 approved · 192 rejected</div>
+        </div>
+        <div class="card kpi accent reveal">
+          <div class="kpi-label">Best model</div>
+          <div class="kpi-value">80.46%</div>
+          <div class="kpi-foot">Random Forest accuracy, 100 trees</div>
+        </div>
+        <div class="card kpi reveal">
+          <div class="kpi-label">F1-score</div>
+          <div class="kpi-value">87.18%</div>
+          <div class="kpi-foot">Recall 96.68% · Precision 79.44%</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ MODELS ============ -->
+    <section id="models">
+      <div class="section-head reveal">
+        <h2>Three models, one winner</h2>
+        <p>Each model was scored with 10-fold stratified cross-validation on the same cleaned data. Random Forest leads on accuracy, recall and F1.</p>
+      </div>
+
+      <div class="models">
+        <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+        <div class="card pad reveal">
+          <div class="chart-head">
+            <div>
+              <div class="card-title">Classification metrics</div>
+              <div class="card-sub">Percent, higher is better</div>
+            </div>
+            <div class="legend" aria-hidden="true">
+              <span><i style="background:var(--s1)"></i>Logistic Regression</span>
+              <span><i style="background:var(--s2)"></i>Decision Tree</span>
+              <span><i style="background:var(--s3)"></i>Random Forest</span>
+            </div>
+          </div>
+          <div class="bars" id="bars" role="img" aria-label="Grouped bar chart of accuracy, precision, recall and F1 for the three models. The table below lists every value."></div>
+          <div class="axis" aria-hidden="true"><span></span><div class="axis-ticks"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div></div>
+        </div>
+      <div class="card reveal">
+        <div class="pad" style="padding-bottom:0">
+          <div class="card-title">All results</div>
+          <div class="card-sub">Best value in each row is marked</div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Model</th><th>Accuracy</th><th>AUC</th><th>Precision</th><th>Recall</th><th>F1-score</th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+        </div>
+        <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+          <div class="card pad reveal">
+            <div class="card-title">AUC</div>
+            <div class="card-sub" style="margin-bottom:16px">Area under the ROC curve, 0.5 is a coin flip</div>
+            <div class="auc" id="auc"></div>
+            <p class="auc-note" style="margin-top:16px">Logistic Regression ranks applicants slightly better (0.760), but Random Forest makes more correct final calls.</p>
+          </div>
+
+          <div class="card pad reveal">
+            <div class="chart-head" style="margin-bottom:0">
+              <div>
+                <div class="card-title">Confusion matrix</div>
+                <div class="card-sub">Rebuilt from reported accuracy and recall</div>
+              </div>
+              <div class="tabs" role="tablist" aria-label="Model" id="cm-tabs">
+                <button role="tab" data-m="0" aria-selected="false">LR</button>
+                <button role="tab" data-m="1" aria-selected="false">DT</button>
+                <button role="tab" data-m="2" aria-selected="true">RF</button>
+              </div>
+            </div>
+            <div class="cm" id="cm"></div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ============ INSIGHTS ============ -->
+    <section id="insights">
+      <div class="section-head reveal">
+        <h2>What drives approval</h2>
+        <p>Approval rate for each group in the cleaned data. Credit history separates applicants far more than anything else; income barely moves the needle.</p>
+      </div>
+
+      <div class="insights">
+        <div class="card pad reveal">
+          <div class="chart-head" style="margin-bottom:0">
+            <div>
+              <div class="card-title">Approval rate by attribute</div>
+              <div class="card-sub">Share of each group that was approved</div>
+            </div>
+            <div class="tabs" role="tablist" aria-label="Attribute" id="attr-tabs"></div>
+          </div>
+          <div class="rate-list" id="rates"></div>
+          <div style="margin-top:16px"><span class="avg-key"><i></i>68.7% overall average</span></div>
+        </div>
+
+        <div class="card pad reveal">
+          <div class="card-title">Credit history × property area</div>
+          <div class="card-sub">Select a cell to load it into the checker</div>
+          <div class="heat" id="heat"></div>
+          <p class="auc-note" style="margin-top:16px">The "doesn't meet" groups hold only about 30 applications each, so their rates are rough.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ PIPELINE ============ -->
+    <section id="pipeline">
+      <div class="section-head reveal">
+        <h2>How the model was built</h2>
+        <p>The RapidMiner AI Studio process, from raw CSV to the cross-validated Random Forest.</p>
+      </div>
+      <div class="pipeline">
+        <div class="card step reveal">
+          <h3>Read CSV</h3>
+          <p>614 loan applications with 13 columns.</p>
+          <div class="tags"><span class="tag">Raw CSV</span></div>
+        </div>
+        <div class="card step reveal">
+          <h3>Set role</h3>
+          <p>Loan_Status becomes the label; Loan_ID is kept as an ID.</p>
+          <div class="tags"><span class="tag">label</span><span class="tag">id</span></div>
+        </div>
+        <div class="card step reveal">
+          <h3>Fill missing values</h3>
+          <p>Numbers get the column average, categories the most common value. 50 credit histories were blank.</p>
+          <div class="tags"><span class="tag">average</span><span class="tag">mode</span></div>
+        </div>
+        <div class="card step reveal">
+          <h3>Multiply</h3>
+          <p>The same clean data feeds three model branches.</p>
+          <div class="tags"><span class="tag">×3</span></div>
+        </div>
+        <div class="card step final reveal">
+          <h3>Cross-validate</h3>
+          <p>10-fold stratified validation of Logistic Regression, Decision Tree and Random Forest.</p>
+          <div class="tags"><span class="tag">100 trees</span><span class="tag">gain ratio</span><span class="tag">depth 10</span></div>
+        </div>
+      </div>
+
+      <div class="why">
+        <div class="card reveal">
+          <div class="why-num">96.68%</div>
+          <div class="card-title">Catches almost every good applicant</div>
+          <p>Random Forest missed only 14 of the 422 approved loans, the highest recall of the three.</p>
+        </div>
+        <div class="card reveal">
+          <div class="why-num">100</div>
+          <div class="card-title">Trees vote, so noise cancels out</div>
+          <p>One decision tree overfits quirks in the data. Averaging 100 trees, each on a different sample, smooths them out.</p>
+        </div>
+        <div class="card reveal">
+          <div class="why-num">+1.8 pts</div>
+          <div class="card-title">More accurate than a single tree</div>
+          <p>80.46% accuracy against 78.66% for the Decision Tree and 77.04% for Logistic Regression.</p>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <span>Based on 614 past applications. A class project, not a real lending decision.</span>
+      <span>Source: <a href="https://github.com/mahathi-cod/loan-approval-prediction">loan-approval-prediction</a></span>
+    </footer>
+  </main>
+</div>
+
+<div class="tip" id="tip" role="tooltip"></div>
+
+<script>
+(() => {
+  // ---------- Data (from loan_approval_cleaned.csv and the RapidMiner results) ----------
+  const AVG = 68.7;
+  const combo = { // [approved, total]
+    "1|Semiurban": [175, 203], "1|Urban": [132, 171], "1|Rural": [108, 151],
+    "0|Semiurban": [4, 30],    "0|Urban": [1, 31],    "0|Rural": [2, 28]
+  };
+  const groups = {
+    "Credit history": [["Meets guidelines", 415, 525], ["Doesn't meet", 7, 89]],
+    "Area":           [["Semiurban", 179, 233], ["Urban", 133, 202], ["Rural", 110, 179]],
+    "Education":      [["Graduate", 340, 480], ["Not graduate", 82, 134]],
+    "Married":        [["Married", 288, 401], ["Not married", 134, 213]],
+    "Dependents":     [["0", 247, 360], ["1", 66, 102], ["2", 76, 101], ["3+", 33, 51]],
+    "Income":         [["Under 3k", 26, 46], ["3–5k", 154, 221], ["5–8k", 151, 214], ["8k and up", 91, 133]]
+  };
+  const detail = {
+    edu: { "Graduate": ["Graduate", 340, 480], "Not Graduate": ["Not graduate", 82, 134] },
+    mar: { "Yes": ["Married", 288, 401], "No": ["Not married", 134, 213] },
+    dep: { "0": ["No dependents", 247, 360], "1": ["1 dependent", 66, 102], "2": ["2 dependents", 76, 101], "3+": ["3+ dependents", 33, 51] },
+    inc: { "<3k": ["Income under 3k", 26, 46], "3-5k": ["Income 3–5k", 154, 221], "5-8k": ["Income 5–8k", 151, 214], "8k+": ["Income 8k+", 91, 133] }
+  };
+  const models = [
+    { name: "Logistic Regression", short: "LR", color: "var(--s1)", acc: 77.04, auc: 0.760, prec: 79.60, rec: 89.57, f1: 84.29, cm: [378, 44, 97, 95] },
+    { name: "Decision Tree",       short: "DT", color: "var(--s2)", acc: 78.66, auc: 0.686, prec: 77.99, rec: 96.21, f1: 86.06, cm: [406, 16, 115, 77] },
+    { name: "Random Forest",       short: "RF", color: "var(--s3)", acc: 80.46, auc: 0.746, prec: 79.44, rec: 96.68, f1: 87.18, cm: [408, 14, 106, 86] }
+  ];
+  const metrics = [["acc", "Accuracy"], ["prec", "Precision"], ["rec", "Recall"], ["f1", "F1-score"]];
+  const pct = (a, b) => Math.round(a / b * 1000) / 10;
+
+  // ---------- Tooltip ----------
+  const tip = document.getElementById("tip");
+  function showTip(e, html) {
+    tip.innerHTML = html; tip.classList.add("on");
+    const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8);
+    const y = Math.max(8, e.clientY - tip.offsetHeight - 12);
+    tip.style.left = x + "px"; tip.style.top = y + "px";
+  }
+  const hideTip = () => tip.classList.remove("on");
+
+  // ---------- Checker ----------
+  const form = document.getElementById("form");
+  const $ = id => document.getElementById(id);
+  const val = name => (form.querySelector(`input[name="${name}"]:checked`) || {}).value;
+
+  function setGauge(p, ok) {
+    const f = $("gfill");
+    f.classList.toggle("no", !ok);
+    f.style.strokeDashoffset = 100 - p;
+    countTo($("gnum"), p);
+  }
+  function countTo(el, to) {
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const from = parseFloat(el.textContent) || 0;
+    if (reduce) { el.textContent = Math.round(to); return; }
+    const t0 = performance.now(), d = 900;
+    const step = t => {
+      const k = Math.min(1, (t - t0) / d), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = Math.round(from + (to - from) * e);
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  function check() {
+    const c = val("credit"), a = val("area");
+    const hint = $("hint");
+    if (!c || !a) {
+      hint.textContent = !c && !a ? "Choose a credit history and a property area." : !c ? "Choose a credit history to continue." : "Choose a property area to continue.";
+      hint.classList.add("warn");
+      return;
+    }
+    hint.classList.remove("warn");
+    hint.textContent = "Result updated.";
+    const [y, n] = combo[c + "|" + a];
+    const p = Math.round(y / n * 100);
+    const ok = p >= 50;
+    const pill = $("pill");
+    pill.className = "pill " + (ok ? "ok" : "no");
+    pill.textContent = ok ? "Likely approved" : "Likely rejected";
+    $("res-sub").textContent = (c === "1" ? "Meets credit guidelines" : "Doesn't meet credit guidelines") + " · " + a;
+    $("res-text").innerHTML = ok
+      ? `Similar past applications were approved <b>${p}% of the time</b>. Credit history in good standing is the strongest sign of approval.`
+      : `Similar past applications were approved only <b>${p}% of the time</b>. Without a credit history that meets guidelines, very few loans went through.`;
+    $("ms-n").textContent = n;
+    $("ms-y").textContent = y;
+    const d = Math.round((y / n * 100 - AVG) * 10) / 10;
+    $("ms-d").textContent = (d > 0 ? "+" : "") + d + " pts";
+    setGauge(p, ok);
+    renderFactors();
+  }
+
+  function renderFactors() {
+    const box = $("factors");
+    const picked = Object.keys(detail).map(k => val(k) && detail[k][val(k)]).filter(Boolean);
+    box.hidden = !picked.length;
+    box.innerHTML = '<div class="card-sub">Your other details on their own</div>' + picked.map(([label, y, n]) => {
+      const r = pct(y, n), d = Math.round((r - AVG) * 10) / 10;
+      return `<div class="factor">
+        <span class="factor-name">${label} <span style="color:#9fa1a8">· ${n} applicants</span></span>
+        <span class="factor-val">${r}%<span class="factor-delta ${d >= 0 ? "up" : "down"}">${d >= 0 ? "+" : ""}${d}</span></span>
+        <div class="factor-bar"><i style="width:${r}%"></i><span class="ref" style="left:${AVG}%"></span></div>
+      </div>`;
+    }).join("");
+  }
+
+  form.addEventListener("submit", e => { e.preventDefault(); check(); });
+  form.addEventListener("change", e => {
+    if (["edu", "mar", "dep", "inc"].includes(e.target.name) && $("pill").textContent !== "Not checked") renderFactors();
+    if (val("credit") && val("area") && $("hint").classList.contains("warn")) { $("hint").classList.remove("warn"); $("hint").textContent = "Ready to check."; }
+  });
+  $("reset").addEventListener("click", () => {
+    form.reset();
+    $("pill").className = "pill idle"; $("pill").textContent = "Not checked";
+    $("res-sub").textContent = "Waiting for an application";
+    $("res-text").innerHTML = "Choose a profile on the left and press <b>Check application</b>. Anything at 50% or more reads as likely approved.";
+    ["ms-n", "ms-y", "ms-d"].forEach(id => $(id).textContent = "—");
+    $("gfill").style.strokeDashoffset = 100; $("gnum").textContent = "—";
+    $("factors").hidden = true;
+    $("hint").classList.remove("warn"); $("hint").textContent = "Choose a credit history and a property area.";
+  });
+
+  // ---------- Model bars ----------
+  const bars = $("bars");
+  bars.innerHTML = metrics.map(([k, label]) => {
+    const best = Math.max(...models.map(m => m[k]));
+    return `<div class="metric-group"><div class="metric-name">${label}</div>` + models.map(m =>
+      `<div class="bar-row ${m[k] === best ? "best" : ""}" data-tip="<b>${m.name}</b><br><span>${label}</span> ${m[k].toFixed(2)}%">
+        <div class="bar-track"><div class="bar" style="background:${m.color};width:0" data-w="${m[k]}"></div></div>
+        <span class="bar-val">${m[k].toFixed(1)}%</span>
+      </div>`).join("") + `</div>`;
+  }).join("");
+  bars.querySelectorAll(".bar-row").forEach(r => {
+    r.addEventListener("mousemove", e => { bars.classList.add("dim"); showTip(e, r.dataset.tip); });
+    r.addEventListener("mouseleave", () => { bars.classList.remove("dim"); hideTip(); });
+  });
+
+  // AUC
+  $("auc").innerHTML = models.map(m => `<div class="auc-row">
+      <span>${m.name}</span><b>${m.auc.toFixed(3)}</b>
+      <div class="auc-track"><i style="background:${m.color};width:${m.auc * 100}%"></i></div>
+    </div>`).join("");
+
+  // Confusion matrix
+  function renderCM(i) {
+    const [tp, fn, fp, tn] = models[i].cm;
+    $("cm").innerHTML = `
+      <span></span><div class="cm-h">Predicted approve</div><div class="cm-h">Predicted reject</div>
+      <div class="cm-h cm-v">Actually approved</div>
+      <div class="cm-cell cm-ok"><b>${tp}</b><span>Correctly approved</span></div>
+      <div class="cm-cell cm-err"><b>${fn}</b><span>Wrongly rejected</span></div>
+      <div class="cm-h cm-v">Actually rejected</div>
+      <div class="cm-cell cm-err"><b>${fp}</b><span>Wrongly approved</span></div>
+      <div class="cm-cell cm-ok"><b>${tn}</b><span>Correctly rejected</span></div>`;
+    document.querySelectorAll("#cm-tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.m == i));
+  }
+  document.querySelectorAll("#cm-tabs button").forEach(b => b.addEventListener("click", () => renderCM(+b.dataset.m)));
+  renderCM(2);
+
+  // Table
+  const cols = ["acc", "auc", "prec", "rec", "f1"];
+  const bestOf = Object.fromEntries(cols.map(k => [k, Math.max(...models.map(m => m[k]))]));
+  $("tbody").innerHTML = models.map(m => `<tr class="${m.short === "RF" ? "rf" : ""}"><td>${m.name}</td>` +
+    cols.map(k => `<td class="${m[k] === bestOf[k] ? "top" : ""}">${k === "auc" ? m[k].toFixed(3) : m[k].toFixed(2) + "%"}</td>`).join("") + `</tr>`).join("");
+
+  // ---------- Insights ----------
+  const attrTabs = $("attr-tabs");
+  const keys = Object.keys(groups);
+  attrTabs.innerHTML = keys.map((k, i) => `<button role="tab" aria-selected="${i === 0}" data-k="${k}">${k === "Credit history" ? "Credit" : k}</button>`).join("");
+  function renderRates(k) {
+    $("rates").innerHTML = groups[k].map(([label, y, n]) => {
+      const r = pct(y, n);
+      return `<div class="rate ${r < 50 ? "low" : ""}" data-tip="<b>${label}</b><br><span>${y} of ${n} approved</span>">
+        <span class="rate-name">${label}<small>${n} applicants</small></span>
+        <div class="rate-track"><i style="width:0" data-w="${r}"></i><span class="avg" style="left:${AVG}%"></span></div>
+        <b>${r}%</b>
+      </div>`;
+    }).join("");
+    requestAnimationFrame(() => $("rates").querySelectorAll("i[data-w]").forEach(i => i.style.width = i.dataset.w + "%"));
+    $("rates").querySelectorAll(".rate").forEach(r => {
+      r.addEventListener("mousemove", e => showTip(e, r.dataset.tip));
+      r.addEventListener("mouseleave", hideTip);
+    });
+    attrTabs.querySelectorAll("button").forEach(b => b.setAttribute("aria-selected", b.dataset.k === k));
+  }
+  attrTabs.addEventListener("click", e => { const b = e.target.closest("button"); if (b) renderRates(b.dataset.k); });
+  renderRates(keys[0]);
+
+  // Heat grid: one hue, light to dark
+  const heatColor = p => {
+    const t = p / 100; // mix from #f3efe6 to #1d7a4b
+    const a = [243, 239, 230], b = [29, 122, 75];
+    return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",")})`;
+  };
+  const areas = ["Semiurban", "Urban", "Rural"];
+  let h = `<span></span>` + areas.map(a => `<div class="heat-h c">${a}</div>`).join("");
+  [["1", "Meets guidelines"], ["0", "Doesn't meet"]].forEach(([c, label]) => {
+    h += `<div class="heat-h">${label}</div>`;
+    areas.forEach(a => {
+      const [y, n] = combo[c + "|" + a], p = Math.round(y / n * 100);
+      h += `<button class="heat-cell" style="background:${heatColor(p)};color:${p > 55 ? "#fff" : "var(--ink)"}" data-c="${c}" data-a="${a}"
+              aria-label="${label}, ${a}: ${p}% approved, ${y} of ${n}. Load into checker." data-tip="<b>${label} · ${a}</b><br><span>${y} of ${n} approved</span>">
+              <b>${p}%</b><span>${y} / ${n}</span></button>`;
+    });
+  });
+  $("heat").innerHTML = h;
+  $("heat").querySelectorAll(".heat-cell").forEach(b => {
+    b.addEventListener("mousemove", e => showTip(e, b.dataset.tip));
+    b.addEventListener("mouseleave", hideTip);
+    b.addEventListener("click", () => {
+      hideTip();
+      form.querySelector(`input[name="credit"][value="${b.dataset.c}"]`).checked = true;
+      form.querySelector(`input[name="area"][value="${b.dataset.a}"]`).checked = true;
+      check();
+      document.getElementById("check").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    });
+  });
+
+  // ---------- Reveal + bar growth on scroll ----------
+  const io = new IntersectionObserver(entries => entries.forEach(en => {
+    if (!en.isIntersecting) return;
+    en.target.classList.add("in");
+    en.target.querySelectorAll(".bar[data-w]").forEach(b => b.style.width = b.dataset.w + "%");
+    io.unobserve(en.target);
+  }), { threshold: .12 });
+  document.querySelectorAll(".reveal").forEach((el, i) => { el.style.transitionDelay = (i % 4) * 60 + "ms"; io.observe(el); });
+
+  // ---------- Active nav ----------
+  const links = [...document.querySelectorAll(".nav a")];
+  const spy = new IntersectionObserver(entries => entries.forEach(en => {
+    if (en.isIntersecting) links.forEach(l => l.classList.toggle("active", l.getAttribute("href") === "#" + en.target.id));
+  }), { rootMargin: "-40% 0px -55% 0px" });
+  document.querySelectorAll("main section").forEach(s => spy.observe(s));
+})();
+</script>
+</body>
+</html>
